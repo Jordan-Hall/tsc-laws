@@ -24,9 +24,10 @@ import { readFileSync, writeFileSync, appendFileSync, existsSync } from 'node:fs
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { exemptionsOf } from './check.ts';
 import { checkIsolated, readReport, type Expected } from './isolate.ts';
-import { jobs, projectShare, runShared } from './pool.ts';
+import { jobs, largestShare, projectShare, runShared } from './pool.ts';
 import { useSandbox } from './sandbox.ts';
 import type { CheckReport } from './check.ts';
 import { extendsTarget, readConfig } from './coverage.ts';
@@ -452,10 +453,63 @@ function stateOutcome(unit: Unit): StateOutcome {
 }
 
 /**
+ * The state of every project, in the order of `units`. Reading one compiles it, which holds a thread, so several are
+ * read on threads of their own, at most `size` at once. One project alone is read here: a thread would only add its
+ * start. A thread that ends without an answer is that project's failure, not the run's.
+ */
+async function stateOutcomes(units: readonly Unit[], size: number): Promise<StateOutcome[]> {
+  if (units.length < 2 || size < 2) return units.map(stateOutcome);
+  const extension = import.meta.url.endsWith('.ts') ? '.ts' : '.js';
+  const outcomes = Array.from<StateOutcome>({ length: units.length });
+  let next = 0;
+  const thread = async (): Promise<void> => {
+    let worker: Worker | undefined;
+    try {
+      while (next < units.length) {
+        const index = next;
+        next += 1;
+        worker ??= new Worker(new URL(`./stateWorker${extension}`, import.meta.url));
+        const live = worker;
+        // A function cannot cross to a thread, and reading the state reports no events.
+        const { onEvent: _onEvent, ...options } = units[index]!.options;
+        const answer = await new Promise<{ ok: true; state: ProjectState } | { ok: false; error: string }>(
+          (resolve) => {
+            const fail = (error: unknown): void => settle({ ok: false, error: String(error) });
+            const ended = (code: number): void => fail(`the thread that read the project ended (exit ${code})`);
+            // Only these three are taken off again. The thread keeps listeners of its own on the same emitter, and
+            // without them it never hears the next project.
+            const settle = (value: { ok: true; state: ProjectState } | { ok: false; error: string }): void => {
+              live.off('message', settle);
+              live.off('error', fail);
+              live.off('exit', ended);
+              resolve(value);
+            };
+            live.on('message', settle);
+            live.on('error', fail);
+            live.on('exit', ended);
+            live.postMessage(options);
+          },
+        );
+        outcomes[index] = answer.ok ? answer : { ok: false, error: new Error(answer.error) };
+        if (!answer.ok) {
+          // A thread that failed may not answer again: the next project gets a new one.
+          void live.terminate();
+          worker = undefined;
+        }
+      }
+    } finally {
+      void worker?.terminate();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(size, units.length) }, thread));
+  return outcomes;
+}
+
+/**
  * The slots a project's laws are given when the projects of a repository are checked at once (see `projectShare`).
  * A project that could not be read runs nothing, so it asks for the least.
  */
-function shareOf(unit: Unit, outcome: StateOutcome, size: number): number {
+function shareOf(unit: Unit, outcome: StateOutcome, size: number, most: number): number {
   if (!outcome.ok) return 1;
   const mode = readConfig(unit.options.cwd).levels ?? 'names';
   const holdsPage = new Map<string, boolean>();
@@ -468,7 +522,7 @@ function shareOf(unit: Unit, outcome: StateOutcome, size: number): number {
     }
     if (page) pageLaws += 1;
   }
-  return projectShare(pageLaws, size);
+  return projectShare(pageLaws, size, most);
 }
 
 /**
@@ -550,9 +604,13 @@ async function collect(ctx: GithubContext, mode: Results['mode'], file: string):
       ? (ev.pull_request?.head?.sha ?? ctx.env.GITHUB_SHA)
       : (mergeGroup?.head_sha ?? ev.after ?? ctx.env.GITHUB_SHA),
   );
-  // The projects are compiled one after another here, and their laws then run side by side, each on its share.
+  // The projects are compiled side by side, and their laws then run side by side, each on its share.
   const size = jobs();
-  const states = targets.map(({ unit }) => stateOutcome(unit));
+  const most = largestShare(size, targets.length);
+  const states = await stateOutcomes(
+    targets.map(({ unit }) => unit),
+    size,
+  );
   const run = async ({ unit }: Active, outcome: StateOutcome, share: number): Promise<Results['projects'][string]> => {
     const entry: Results['projects'][string] = { lockSha: lockShaOf(unit) };
     try {
@@ -584,7 +642,7 @@ async function collect(ctx: GithubContext, mode: Results['mode'], file: string):
   };
   const entries = await runShared(
     targets.map((target, index) => ({
-      share: shareOf(target.unit, states[index]!, size),
+      share: shareOf(target.unit, states[index]!, size, most),
       run: (share: number) => run(target, states[index]!, share),
     })),
     size,
@@ -619,12 +677,16 @@ async function report(ctx: GithubContext): Promise<number> {
   const ev = event(ctx.env);
   const pr = Number(ctx.flags.get('pr') ?? ev.pull_request?.number ?? NaN);
   const sha = String(ev.pull_request?.head?.sha ?? ctx.env.GITHUB_SHA ?? '');
-  // The projects are compiled one after another here, and their laws then run side by side, each on its share.
+  // The projects are compiled side by side, and their laws then run side by side, each on its share.
   const size = jobs();
-  const states = active.map((a) => stateOutcome(a.unit));
+  const most = largestShare(size, active.length);
+  const states = await stateOutcomes(
+    active.map((a) => a.unit),
+    size,
+  );
   const outcomes = await runShared(
     active.map((a, index) => ({
-      share: shareOf(a.unit, states[index]!, size),
+      share: shareOf(a.unit, states[index]!, size, most),
       run: async (share: number) => {
         const outcome = states[index]!;
         if (!outcome.ok) throw outcome.error;

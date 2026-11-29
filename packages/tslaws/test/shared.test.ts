@@ -2,7 +2,7 @@
 // to more than the budget, and every project runs whatever the others do. Needs `npm run build` for dist/.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { projectShare, runShared, type SharedTask } from '../dist/pool.js';
+import { largestShare, projectShare, runShared, type SharedTask } from '../dist/pool.js';
 
 /** Tasks that record how many slots are held at once; each stays open until the next turn of the event loop. */
 function recorded(shares: number[]): { tasks: SharedTask<number>[]; peak: () => number; order: number[] } {
@@ -22,6 +22,28 @@ function recorded(shares: number[]): { tasks: SharedTask<number>[]; peak: () => 
   }));
   return { tasks, peak: () => most, order };
 }
+
+describe('largestShare', () => {
+  it('keeps two slots back from the largest of several projects', () => {
+    assert.equal(largestShare(10, 34), 8);
+    assert.equal(largestShare(6, 2), 4);
+    assert.equal(projectShare(63, 10, largestShare(10, 34)), 8);
+  });
+
+  it('keeps nothing back from a project alone, or in a small budget', () => {
+    assert.equal(largestShare(10, 1), 10);
+    assert.equal(largestShare(4, 34), 4);
+    assert.equal(projectShare(63, 4, largestShare(4, 34)), 4);
+  });
+
+  it('leaves room for a project of Node laws beside the largest', async () => {
+    const most = largestShare(10, 3);
+    const { tasks, peak, order } = recorded([projectShare(0, 10, most), projectShare(63, 10, most)]);
+    await runShared(tasks, 10);
+    assert.equal(peak(), 10);
+    assert.deepEqual(order, [1, 0]);
+  });
+});
 
 describe('projectShare', () => {
   it('gives a project of Node laws two slots', () => {

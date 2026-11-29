@@ -190,11 +190,20 @@ export const budget = new Budget();
 /**
  * The slots one project's check is given when several projects are checked at once. A browser or end-to-end law holds a
  * page for as long as it runs, so a project of those is faster with every slot it gets: it takes one per such law, up to
- * the whole budget. A project of Node laws spends most of its time compiling and starting its sandbox, which more slots
- * do not shorten, so it takes two and leaves the rest to the projects beside it.
+ * `most`. A project of Node laws spends most of its time compiling and starting its sandbox, which more slots do not
+ * shorten, so it takes two and leaves the rest to the projects beside it.
  */
-export function projectShare(pageLaws: number, size: number): number {
-  return Math.max(1, Math.min(size, Math.max(2, pageLaws)));
+export function projectShare(pageLaws: number, size: number, most = size): number {
+  return Math.max(1, Math.min(size, most, Math.max(2, pageLaws)));
+}
+
+/**
+ * The most one of `count` projects may take of a budget of `size`. With room to spare, two slots are kept back from the
+ * largest project, so the small ones run beside it and not after it. A small budget, or a project alone, keeps nothing
+ * back.
+ */
+export function largestShare(size: number, count: number): number {
+  return count > 1 && size >= 6 ? size - 2 : size;
 }
 
 /** One piece of work for `runShared`: the slots it asks for, and the work, which is told how many it was given. */
