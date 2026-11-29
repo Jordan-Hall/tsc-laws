@@ -196,6 +196,26 @@ describe('report from the root', needsCompiler, () => {
     assert.deepEqual(readConfig(join(root, 'packages/a')).github, { bot: 'tslaws[bot]', approvers: ['author'] });
     assert.deepEqual(readConfig(join(root, 'packages/b')).github, { bot: 'tslaws[bot]', approvers: ['write'] });
   });
+
+  it('reads more projects than it has slots, so a thread reads a second project after its first', () => {
+    const root = repo({
+      ...rootProjects,
+      ...pkg('a', { bot: 'tslaws[bot]' }),
+      ...pkg('b', { bot: 'tslaws[bot]' }),
+      ...pkg('c', { bot: 'tslaws[bot]' }),
+    });
+    const env = {
+      ...process.env,
+      TSC_LAWS_BIN: compiler!,
+      TSLAWS_JOBS: '2',
+      GITHUB_REPOSITORY: 'o/r',
+      GITHUB_TOKEN: '',
+    };
+    const result = spawnSync('node', [bin, 'github', 'report'], { cwd: root, encoding: 'utf8', env, timeout: 120_000 });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    for (const name of ['a', 'b', 'c'])
+      assert.ok(result.stdout.includes(`packages/${name}/src/f.laws.ts`), result.stdout);
+  });
 });
 
 describe('merge from the root', needsCompiler, () => {
