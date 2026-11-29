@@ -26,6 +26,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { exemptionsOf } from './check.ts';
 import { checkIsolated, readReport, type Expected } from './isolate.ts';
+import { jobs, projectShare, runShared } from './pool.ts';
 import { useSandbox } from './sandbox.ts';
 import type { CheckReport } from './check.ts';
 import { extendsTarget, readConfig } from './coverage.ts';
@@ -51,7 +52,7 @@ import {
   type IssueComment,
   type Proposal,
 } from './github.ts';
-import { lockLevels } from './lawKinds.ts';
+import { classifyLawFile, lockLevels } from './lawKinds.ts';
 import {
   acceptChanges,
   lawKey,
@@ -384,9 +385,10 @@ async function runLaws(
   sha: string,
   state: ProjectState,
   only?: readonly string[],
+  share?: number,
 ): Promise<CheckReport> {
   const file = ctx.flags.get('results');
-  if (typeof file !== 'string') return runIsolated(unit, state, only);
+  if (typeof file !== 'string') return runIsolated(unit, state, only, share);
   return readReport(resultEntry(ctx, file, unit, mode, sha).report, expectedFor(state, only));
 }
 
@@ -433,9 +435,40 @@ const expectedFor = (state: ProjectState, only?: readonly string[]): Expected =>
 });
 
 /** The laws of a project run in a child with no credentials: all of them, or only the laws with these keys. */
-function runIsolated(unit: Unit, state: ProjectState, only?: readonly string[]): Promise<CheckReport> {
+function runIsolated(unit: Unit, state: ProjectState, only?: readonly string[], share?: number): Promise<CheckReport> {
   const options = only === undefined ? unit.options : { ...unit.options, onlyKeys: [...only] };
-  return checkIsolated(options, true, expectedFor(state, only));
+  return checkIsolated(options, true, expectedFor(state, only), process.env, share);
+}
+
+/** A project's state, or why it could not be read: reading it compiles the project, which can fail. */
+type StateOutcome = { ok: true; state: ProjectState } | { ok: false; error: unknown };
+
+function stateOutcome(unit: Unit): StateOutcome {
+  try {
+    return { ok: true, state: projectState(unit.options) };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+/**
+ * The slots a project's laws are given when the projects of a repository are checked at once (see `projectShare`).
+ * A project that could not be read runs nothing, so it asks for the least.
+ */
+function shareOf(unit: Unit, outcome: StateOutcome, size: number): number {
+  if (!outcome.ok) return 1;
+  const mode = readConfig(unit.options.cwd).levels ?? 'names';
+  const holdsPage = new Map<string, boolean>();
+  let pageLaws = 0;
+  for (const law of outcome.state.laws) {
+    let page = holdsPage.get(law.file);
+    if (page === undefined) {
+      page = classifyLawFile(unit.options.cwd, law.file, mode).kind !== 'node';
+      holdsPage.set(law.file, page);
+    }
+    if (page) pageLaws += 1;
+  }
+  return projectShare(pageLaws, size);
 }
 
 /**
@@ -517,12 +550,15 @@ async function collect(ctx: GithubContext, mode: Results['mode'], file: string):
       ? (ev.pull_request?.head?.sha ?? ctx.env.GITHUB_SHA)
       : (mergeGroup?.head_sha ?? ev.after ?? ctx.env.GITHUB_SHA),
   );
-  const projects: Results['projects'] = {};
-  for (const { unit } of targets) {
+  // The projects are compiled one after another here, and their laws then run side by side, each on its share.
+  const size = jobs();
+  const states = targets.map(({ unit }) => stateOutcome(unit));
+  const run = async ({ unit }: Active, outcome: StateOutcome, share: number): Promise<Results['projects'][string]> => {
     const entry: Results['projects'][string] = { lockSha: lockShaOf(unit) };
     try {
-      const state = projectState(unit.options);
-      if (mode === 'report') entry.report = await runIsolated(unit, state);
+      if (!outcome.ok) throw outcome.error;
+      const state = outcome.state;
+      if (mode === 'report') entry.report = await runIsolated(unit, state, undefined, share);
       else {
         // A merge acts only on what the lock does not record, which it works out again from the same lock and files.
         // On merge_group, also compare against the queue's base lock when its commit is present locally so any law
@@ -538,14 +574,28 @@ async function collect(ctx: GithubContext, mode: Results['mode'], file: string):
               ]),
             ]
           : lawsToProve(lockChanges(state.lock, state.laws, state.exempt, state.levels));
-        if (only.length > 0) entry.report = await runIsolated(unit, state, only);
+        if (only.length > 0) entry.report = await runIsolated(unit, state, only, share);
         else assertRunnable(unit, state);
       }
     } catch (error) {
       entry.error = error instanceof Error ? error.message : String(error);
     }
-    projects[unit.path] = entry;
-  }
+    return entry;
+  };
+  const entries = await runShared(
+    targets.map((target, index) => ({
+      share: shareOf(target.unit, states[index]!, size),
+      run: (share: number) => run(target, states[index]!, share),
+    })),
+    size,
+  );
+  const projects: Results['projects'] = {};
+  targets.forEach(({ unit }, index) => {
+    const entry = entries[index]!;
+    // `run` catches what a project throws, so a rejection here is a fault of the runner itself.
+    if (entry.status === 'rejected') throw entry.reason;
+    projects[unit.path] = entry.value;
+  });
   writeFileSync(file, JSON.stringify({ version: 1, mode, sha, projects } satisfies Results));
   ctx.out(
     `tslaws: ran the laws of ${targets.length} project${targets.length === 1 ? '' : 's'}; results are in ${file}\n`,
@@ -569,27 +619,42 @@ async function report(ctx: GithubContext): Promise<number> {
   const ev = event(ctx.env);
   const pr = Number(ctx.flags.get('pr') ?? ev.pull_request?.number ?? NaN);
   const sha = String(ev.pull_request?.head?.sha ?? ctx.env.GITHUB_SHA ?? '');
+  // The projects are compiled one after another here, and their laws then run side by side, each on its share.
+  const size = jobs();
+  const states = active.map((a) => stateOutcome(a.unit));
+  const outcomes = await runShared(
+    active.map((a, index) => ({
+      share: shareOf(a.unit, states[index]!, size),
+      run: async (share: number) => {
+        const outcome = states[index]!;
+        if (!outcome.ok) throw outcome.error;
+        const { state } = outcome;
+        const checked: CheckReport = await runLaws(ctx, a.unit, 'report', sha, state, undefined, share);
+        return {
+          checked,
+          proposals: proposalsOf(lockChanges(state.lock, state.laws, state.exempt, state.levels), checked, a.unit.path),
+        };
+      },
+    })),
+    size,
+  );
   const ran: { active: Active; checked: CheckReport | undefined; proposals: Proposal[]; failed?: string }[] = [];
-  for (const a of active) {
-    try {
-      const state = projectState(a.unit.options);
-      const checked: CheckReport = await runLaws(ctx, a.unit, 'report', sha, state);
-      ran.push({
-        active: a,
-        checked,
-        proposals: proposalsOf(lockChanges(state.lock, state.laws, state.exempt, state.levels), checked, a.unit.path),
-      });
-    } catch (error) {
-      if (!monorepo) throw error;
-      // One project that cannot run must not hide the others' reports.
-      ran.push({
-        active: a,
-        checked: undefined,
-        proposals: [],
-        failed: error instanceof Error ? error.message : String(error),
-      });
+  active.forEach((a, index) => {
+    const outcome = outcomes[index]!;
+    if (outcome.status === 'fulfilled') {
+      ran.push({ active: a, ...outcome.value });
+      return;
     }
-  }
+    const error: unknown = outcome.reason;
+    if (!monorepo) throw error;
+    // One project that cannot run must not hide the others' reports.
+    ran.push({
+      active: a,
+      checked: undefined,
+      proposals: [],
+      failed: error instanceof Error ? error.message : String(error),
+    });
+  });
 
   let api: Api | undefined;
   let comments: IssueComment[] = [];

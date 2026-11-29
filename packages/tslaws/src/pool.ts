@@ -188,6 +188,71 @@ export class Budget {
 export const budget = new Budget();
 
 /**
+ * The slots one project's check is given when several projects are checked at once. A browser or end-to-end law holds a
+ * page for as long as it runs, so a project of those is faster with every slot it gets: it takes one per such law, up to
+ * the whole budget. A project of Node laws spends most of its time compiling and starting its sandbox, which more slots
+ * do not shorten, so it takes two and leaves the rest to the projects beside it.
+ */
+export function projectShare(pageLaws: number, size: number): number {
+  return Math.max(1, Math.min(size, Math.max(2, pageLaws)));
+}
+
+/** One piece of work for `runShared`: the slots it asks for, and the work, which is told how many it was given. */
+export interface SharedTask<T> {
+  share: number;
+  run: (share: number) => Promise<T>;
+}
+
+/**
+ * Runs the tasks together for as long as their shares fit in `size`, the largest first, so the one that needs the whole
+ * budget has it to itself and the small ones then run side by side. A share above `size` is cut to it. Every task runs
+ * whatever the others do; the outcomes come back in the order of the tasks.
+ */
+export function runShared<T>(tasks: readonly SharedTask<T>[], size: number): Promise<PromiseSettledResult<T>[]> {
+  const limit = Math.max(1, Math.floor(size));
+  const shareOf = (task: SharedTask<T>): number => Math.max(1, Math.min(limit, Math.floor(task.share)));
+  const outcomes = Array.from<PromiseSettledResult<T>>({ length: tasks.length });
+  // Sorting is stable, so tasks of one size keep the order they were given in.
+  const waiting = tasks.map((_, index) => index).sort((a, b) => shareOf(tasks[b]!) - shareOf(tasks[a]!));
+  return new Promise((resolve) => {
+    let free = limit;
+    let running = 0;
+    const start = (): void => {
+      for (let at = 0; at < waiting.length;) {
+        const index = waiting[at]!;
+        const task = tasks[index]!;
+        const share = shareOf(task);
+        if (share > free) {
+          at += 1;
+          continue;
+        }
+        waiting.splice(at, 1);
+        free -= share;
+        running += 1;
+        // The call is inside the chain, so a task that throws before it returns a promise is an outcome too.
+        void Promise.resolve()
+          .then(() => task.run(share))
+          .then(
+            (value) => {
+              outcomes[index] = { status: 'fulfilled', value };
+            },
+            (reason: unknown) => {
+              outcomes[index] = { status: 'rejected', reason };
+            },
+          )
+          .then(() => {
+            free += share;
+            running -= 1;
+            start();
+          });
+      }
+      if (running === 0 && waiting.length === 0) resolve(outcomes);
+    };
+    start();
+  });
+}
+
+/**
  * A pool of workers where each request holds one exclusively, so a timeout can terminate its worker without
  * disturbing a neighbour. Workers start on demand and are reused. `size` is read each time, so it may follow the budget.
  * With `idleMs`, a worker that sits unused that long is terminated.

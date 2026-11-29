@@ -237,9 +237,11 @@ export function checkIsolated(
   enforceLock: boolean,
   expected: Expected,
   env: NodeJS.ProcessEnv = process.env,
+  share?: number,
 ): Promise<CheckReport> {
-  // The child is a slot of the budget while it runs, and it is handed the budget's size, not a fresh one of its own.
-  return budget.run(() => forkCheck(options, enforceLock, expected, env));
+  // The child is a slot of the budget while it runs, and it is handed the budget's size, not a fresh one of its own:
+  // or, when several projects are checked at once, the share of it the caller set aside for this one.
+  return budget.run(() => forkCheck(options, enforceLock, expected, env, share ?? jobs()));
 }
 
 function forkCheck(
@@ -247,6 +249,7 @@ function forkCheck(
   enforceLock: boolean,
   expected: Expected,
   env: NodeJS.ProcessEnv,
+  share: number,
 ): Promise<CheckReport> {
   const extension = import.meta.url.endsWith('.ts') ? '.ts' : '.js';
   const { onEvent: _onEvent, ...data } = options;
@@ -281,6 +284,6 @@ function forkCheck(
     child.on('exit', (code, signal) =>
       done(() => reject(new Error(`the check process ended without a report (${signal ?? `exit ${code}`})`))),
     );
-    child.send({ options: data, enforceLock, jobs: jobs() } satisfies ChildRequest);
+    child.send({ options: data, enforceLock, jobs: share } satisfies ChildRequest);
   });
 }

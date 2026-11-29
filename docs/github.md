@@ -390,6 +390,12 @@ no shell loop. To run `check`, `list` and the other commands across the packages
 | `merge`   | Accepts every project's proposals and writes all the changed locks in one commit.                                                          |
 | `command` | Routes `/tslaws accept` to the project a proposal belongs to.                                                                              |
 
+`report` checks the projects side by side, inside the one CPU budget (`--jobs`, `TSLAWS_JOBS`, or the machine's cores).
+A project of Node laws takes two slots of it, because most of its time goes on compiling and starting, which more slots
+do not shorten. A project with browser or end-to-end laws takes a slot per such law, up to the whole budget, and the
+largest projects start first. The output of projects that run together is interleaved. A budget of 1 checks them one
+after another, as before.
+
 The examples use a Bun workspace (`apps/*`, `packages/*`). The action finds the package manager from the lockfile
 (`bun.lock`), sets up Bun and runs `bun install --frozen-lockfile`, so the job needs no `npm ci`. Do not turn on
 `actions/setup-node`'s `cache` in a job that writes the lock (`merge`, `command`): a cache a pull request's workflow
