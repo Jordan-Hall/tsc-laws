@@ -1,11 +1,11 @@
 name: CI
 
 # Pull requests run lint, format, the build and the tests their changes select (scripts/ci/select-tests.mjs).
-# Pushes to main and manual runs run every test. Releases require a green run for the push of the released commit
+# Pushes to master and manual runs run every test. Releases require a green run for the push of the released commit
 # (release.yml).
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
   workflow_dispatch:
 
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  # A new push to a pull request cancels its previous run. Runs for main each finish.
+  # A new push to a pull request cancels its previous run. Runs for master each finish.
   group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

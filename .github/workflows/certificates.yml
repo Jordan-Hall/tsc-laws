@@ -6,7 +6,7 @@ name: certificates
 # in a user's CI. The job ends by holding tslaws to its own laws with all of them present.
 on:
   push:
-    branches: [main, laws]
+    branches: [master, laws]
   pull_request:
     paths:
       - 'packages/tslaws/src/certificates.ts'

@@ -2,10 +2,10 @@
 //
 //   node scripts/ci/sync-upstream.mjs [--dry-run]
 //
-// It fetches upstream main. If upstream has commits that main lacks, it merges them into a branch named
-// `sync/upstream-<date>`, pushes that branch and opens a pull request into main. Only an open sync pull request stops a
+// It fetches upstream main. If upstream has commits that master lacks, it merges them into a branch named
+// `sync/upstream-<date>`, pushes that branch and opens a pull request into master. Only an open sync pull request stops a
 // run: a leftover sync branch without one is deleted when stale, or reused. If the merge conflicts, it opens an issue
-// (labelled `upstream-sync`) that lists the conflicting files. It never pushes to main and never publishes.
+// (labelled `upstream-sync`) that lists the conflicting files. It never pushes to master and never publishes.
 // With --dry-run it only fetches and prints what it would do.
 //
 // The decisions are plain functions, tested in sync-upstream.test.mjs. `git` and `gh` run only from `main()`.
@@ -37,9 +37,9 @@ export function isSyncBranch(name) {
 /**
  * What to do with a sync branch on origin that has no open pull request (its pull request was closed unmerged, or the
  * run that pushed it failed before it opened one).
- * - `containedInMain`: main already has every commit of the branch.
+ * - `containedInMain`: master already has every commit of the branch.
  * - `containsUpstreamHead`: the branch already has the current head of upstream main.
- * A branch main contains, or one that lacks the current upstream head, is stale: `delete`. A complete merge that never got
+ * A branch master contains, or one that lacks the current upstream head, is stale: `delete`. A complete merge that never got
  * its pull request is worth `reuse`.
  */
 export function classifyOrphanBranch({ containedInMain, containsUpstreamHead }) {
@@ -49,7 +49,7 @@ export function classifyOrphanBranch({ containedInMain, containsUpstreamHead }) 
 
 /**
  * What to do with the state of the repository.
- * - `behind`: the number of upstream commits main lacks.
+ * - `behind`: the number of upstream commits master lacks.
  * - `openPullRequestBranches`: head branches of open pull requests. Only these block a run.
  * - `remoteBranches`: the `sync/upstream-*` branches on origin as `{ name, sha, containedInMain, containsUpstreamHead }`.
  *   One without an open pull request is an orphan: it is deleted when stale, and the first complete one is reused.
@@ -58,7 +58,7 @@ export function classifyOrphanBranch({ containedInMain, containsUpstreamHead }) 
  * branch) and `remove` lists the stale branches to delete.
  */
 export function decideSync({ behind, openPullRequestBranches = [], remoteBranches = [], date }) {
-  if (!(behind > 0)) return { action: 'none', reason: 'main already has every upstream commit' };
+  if (!(behind > 0)) return { action: 'none', reason: 'master already has every upstream commit' };
   const openPullRequest = openPullRequestBranches.find(isSyncBranch);
   if (openPullRequest !== undefined) {
     return { action: 'skip', reason: `the open sync pull request from ${openPullRequest} is not merged yet` };
@@ -70,7 +70,7 @@ export function decideSync({ behind, openPullRequestBranches = [], remoteBranche
   const branch = reused?.name ?? branchName(date);
   const lease = orphans.find((candidate) => candidate.name === branch)?.sha;
   const remove = orphans.filter((orphan) => orphan !== reused && orphan.name !== branch).map((orphan) => orphan.name);
-  const reason = `main is ${behind} upstream commit${behind === 1 ? '' : 's'} behind`;
+  const reason = `master is ${behind} upstream commit${behind === 1 ? '' : 's'} behind`;
   return {
     action: 'sync',
     reason: reused ? `${reason}; reusing the sync branch ${reused.name}, which has no open pull request` : reason,
@@ -153,7 +153,7 @@ export function issueTitle(date) {
 
 export function issueBody({ files, commits, total }) {
   return [
-    `Merging [vercel-labs/tsc-ts](https://github.com/vercel-labs/tsc-ts) main into main conflicts in ${files.length} file${files.length === 1 ? '' : 's'}:`,
+    `Merging [vercel-labs/tsc-ts](https://github.com/vercel-labs/tsc-ts) main into master conflicts in ${files.length} file${files.length === 1 ? '' : 's'}:`,
     '',
     ...files.map((file) => `- \`${file}\``),
     '',
@@ -165,11 +165,11 @@ export function issueBody({ files, commits, total }) {
     '',
     '```sh',
     'git fetch https://github.com/vercel-labs/tsc-ts.git main:refs/remotes/upstream/main',
-    'git switch -c chore/sync-upstream origin/main',
+    'git switch -c chore/sync-upstream origin/master',
     'git merge upstream/main',
     '```',
     '',
-    'The weekly job opens no new issue while this one is open. Close it once the merge is in main.',
+    'The weekly job opens no new issue while this one is open. Close it once the merge is in master.',
   ].join('\n');
 }
 
@@ -184,12 +184,12 @@ export function issueBodyForPushRefusal({ branch, total, commits }) {
     '',
     '```sh',
     'git fetch https://github.com/vercel-labs/tsc-ts.git main:refs/remotes/upstream/main',
-    'git switch -c chore/sync-upstream origin/main',
+    'git switch -c chore/sync-upstream origin/master',
     'git merge upstream/main',
     'git push -u origin chore/sync-upstream',
     '```',
     '',
-    'The weekly job opens no new issue while this one is open. Close it once the merge is in main.',
+    'The weekly job opens no new issue while this one is open. Close it once the merge is in master.',
   ].join('\n');
 }
 
@@ -243,10 +243,10 @@ export function main(argv = process.argv.slice(2), now = new Date()) {
   const dryRun = argv.includes('--dry-run');
   const url = process.env.UPSTREAM_URL || upstreamUrl;
 
-  git(['fetch', '--no-tags', 'origin', '+main:refs/remotes/origin/main']);
+  git(['fetch', '--no-tags', 'origin', '+master:refs/remotes/origin/master']);
   git(['fetch', '--no-tags', url, '+main:refs/remotes/upstream/main']);
 
-  const behind = Number(git(['rev-list', '--count', 'origin/main..upstream/main']).stdout.trim());
+  const behind = Number(git(['rev-list', '--count', 'origin/master..upstream/main']).stdout.trim());
   const pullRequests = JSON.parse(
     gh(['pr', 'list', '--state', 'open', '--json', 'headRefName', '--limit', '200']).stdout,
   );
@@ -264,7 +264,7 @@ export function main(argv = process.argv.slice(2), now = new Date()) {
   const remoteBranches = listed.map(({ sha, name }) => ({
     sha,
     name,
-    containedInMain: isAncestor(sha, 'origin/main'),
+    containedInMain: isAncestor(sha, 'origin/master'),
     containsUpstreamHead: isAncestor('upstream/main', sha),
   }));
 
@@ -279,9 +279,9 @@ export function main(argv = process.argv.slice(2), now = new Date()) {
   if (decision.remove.length > 0) console.log(`stale sync branches: ${decision.remove.join(', ')}`);
   if (dryRun) return 0;
 
-  const commits = parseCommits(git(['log', '--format=%h%x09%s', '--no-merges', 'origin/main..upstream/main']).stdout);
+  const commits = parseCommits(git(['log', '--format=%h%x09%s', '--no-merges', 'origin/master..upstream/main']).stdout);
   const branch = decision.branch;
-  git(['switch', '--detach', 'origin/main']);
+  git(['switch', '--detach', 'origin/master']);
   git(['switch', '-C', branch]);
   const merge = git(['merge', '--no-ff', '-m', `Merge upstream tsc-ts main (${isoDate(now)})`, 'upstream/main'], {
     allowFailure: true,
@@ -311,7 +311,7 @@ export function main(argv = process.argv.slice(2), now = new Date()) {
   }
 
   withBodyFile(prBody({ commits, total: behind }), (file) =>
-    gh(['pr', 'create', '--base', 'main', '--head', branch, '--title', prTitle(now, behind), '--body-file', file]),
+    gh(['pr', 'create', '--base', 'master', '--head', branch, '--title', prTitle(now, behind), '--body-file', file]),
   );
   console.log(`opened a pull request from ${branch}`);
   return 0;

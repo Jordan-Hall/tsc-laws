@@ -1,10 +1,10 @@
-// Reads CI results for main from the GitHub API (GET requests only).
+// Reads CI results for master from the GitHub API (GET requests only).
 //
 // Usage:
 //   node scripts/ci/ci-status.mjs latest-green
-//     Prints the latest main commit whose CI run (push to main, ci.yml) succeeded in every job.
+//     Prints the latest master commit whose CI run (push to master, ci.yml) succeeded in every job.
 //   node scripts/ci/ci-status.mjs require-green <sha> [--wait <minutes>]
-//     Exits 0 if the CI run for the push of <sha> to main succeeded in every job. Waits up to --wait minutes
+//     Exits 0 if the CI run for the push of <sha> to master succeeded in every job. Waits up to --wait minutes
 //     (default 0) for a queued or running run to finish. Exits 1, printing why, otherwise.
 //
 // Reads GITHUB_REPOSITORY (owner/name, default vercel-labs/tsc-ts) and GITHUB_TOKEN when set.
@@ -19,9 +19,9 @@ async function get(path) {
   return response.json();
 }
 
-/** CI runs for pushes to main, newest first. */
+/** CI runs for pushes to master, newest first. */
 async function mainRuns(query = '') {
-  const data = await get(`actions/workflows/${workflow}/runs?branch=main&event=push&per_page=100${query}`);
+  const data = await get(`actions/workflows/${workflow}/runs?branch=master&event=push&per_page=100${query}`);
   return data.workflow_runs;
 }
 
@@ -38,7 +38,7 @@ async function jobs(run) {
 /** Why a completed run does not count as green, or undefined if it does. */
 async function notGreen(run) {
   if (run.conclusion !== 'success') return `the run concluded ${run.conclusion}`;
-  // Pushes to main run the full matrix (select-tests.mjs --full), so a successful push run is a full run.
+  // Pushes to master run the full matrix (select-tests.mjs --full), so a successful push run is a full run.
   const bad = (await jobs(run)).filter((job) => job.conclusion !== 'success' && job.conclusion !== 'skipped');
   if (bad.length > 0) return `jobs did not succeed: ${bad.map((j) => `${j.name} (${j.conclusion})`).join(', ')}`;
   return undefined;
@@ -53,7 +53,7 @@ async function latestGreen() {
       return 0;
     }
   }
-  console.log('no green CI run on main among the latest 100');
+  console.log('no green CI run on master among the latest 100');
   return 1;
 }
 
@@ -70,7 +70,7 @@ async function requireGreen(sha, waitMinutes) {
         return 1;
       }
       if (Date.now() >= deadline) {
-        console.log(`refusing ${sha}: no CI run for a push of this commit to main`);
+        console.log(`refusing ${sha}: no CI run for a push of this commit to master`);
         return 1;
       }
       console.log(`waiting for a CI run on ${sha}`);

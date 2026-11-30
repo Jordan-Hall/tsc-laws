@@ -3,10 +3,10 @@
 <p align="center"><img src="docs/media/brand/logo-512.png" alt="tsc-laws" width="128" height="128"></p>
 
 [![npm](https://img.shields.io/npm/v/tslaws)](https://www.npmjs.com/package/tslaws)
-[![CI](https://github.com/Jordan-Hall/tsc-laws/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Jordan-Hall/tsc-laws/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/Jordan-Hall/tsc-laws)](https://github.com/Jordan-Hall/tsc-laws/blob/main/LICENSE)
-[![tslaws](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FJordan-Hall%2Ftsc-laws%2Fmain%2Fdocs%2Fcertificates%2Fbadge-laws.json)](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/certificates/README.md)
-[![certificates](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FJordan-Hall%2Ftsc-laws%2Fmain%2Fdocs%2Fcertificates%2Fbadge-certificates.json)](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/certificates/README.md)
+[![CI](https://github.com/Jordan-Hall/tsc-laws/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Jordan-Hall/tsc-laws/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/Jordan-Hall/tsc-laws)](https://github.com/Jordan-Hall/tsc-laws/blob/master/LICENSE)
+[![tslaws](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FJordan-Hall%2Ftsc-laws%2Fmaster%2Fdocs%2Fcertificates%2Fbadge-laws.json)](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/certificates/README.md)
+[![certificates](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FJordan-Hall%2Ftsc-laws%2Fmaster%2Fdocs%2Fcertificates%2Fbadge-certificates.json)](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/certificates/README.md)
 
 **Laws for TypeScript, checked the way Bend 2 checks its laws, without leaving TypeScript.**
 
@@ -42,13 +42,13 @@ The preview above plays here without sound. [tslaws-1.2-launch.mp4](docs/media/t
 
 What tslaws is, in two minutes (laws, proofs, tests, the coverage gate and the lock):
 
-<video src="https://github.com/Jordan-Hall/tsc-laws/raw/main/docs/media/tslaws-explained.mp4" controls muted width="480"></video>
+<video src="https://github.com/Jordan-Hall/tsc-laws/raw/master/docs/media/tslaws-explained.mp4" controls muted width="480"></video>
 
 [tslaws-explained.mp4](docs/media/tslaws-explained.mp4)
 
 Laws, migration and delegated accept: why laws make a port safer, and how a person can lend `accept` to an agent for a limited time:
 
-<video src="https://github.com/Jordan-Hall/tsc-laws/raw/main/docs/media/tslaws-delegation-explainer.mp4" controls muted width="480"></video>
+<video src="https://github.com/Jordan-Hall/tsc-laws/raw/master/docs/media/tslaws-delegation-explainer.mp4" controls muted width="480"></video>
 
 [tslaws-delegation-explainer.mp4](docs/media/tslaws-delegation-explainer.mp4)
 
