@@ -160,17 +160,17 @@ describe(
           "import { assume } from 'tslaws';",
           "import { click, mount } from 'tslaws/browser';",
           "import { createCounter } from './ui';",
-          'export law labelNeverShowsThree(clicks: int) {',
+          'export law labelStaysBelowThree(clicks: int) {',
           '  assume(clicks >= 0 && clicks <= 5);',
           '  const { button, label } = createCounter(mount());',
           '  for (let i = 0; i < clicks; i++) click(button);',
-          "  return label.textContent !== '3';",
+          "  return Number(label.textContent) < 3;",
           '}',
           '',
         ].join('\n'),
       });
       const { results, ok } = await check(opts, true);
-      const r = byName(results, 'labelNeverShowsThree');
+      const r = byName(results, 'labelStaysBelowThree');
       assert.equal(r.status, 'failed', JSON.stringify(r));
       assert.equal(r.counterexample, '[3]');
       assert.ok(
