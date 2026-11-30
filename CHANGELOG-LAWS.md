@@ -2,6 +2,13 @@
 
 The upstream tsc-ts changelog is CHANGELOG.md. Releases of tsc-laws are tagged `laws-v<version>` (see RELEASING-LAWS.md).
 
+## [1.3.2](https://github.com/Jordan-Hall/tsc-laws/compare/laws-v1.3.1...laws-v1.3.2) (2026-11-30)
+
+
+### Fixes
+
+* **github:** edit the proposals comment in place whichever token wrote it ([#123](https://github.com/Jordan-Hall/tsc-laws/issues/123)) ([f5c7183](https://github.com/Jordan-Hall/tsc-laws/commit/f5c7183cb7a4562acc556ddb89809fa628592446))
+
 ## [1.3.1](https://github.com/Jordan-Hall/tsc-laws/compare/laws-v1.3.0...laws-v1.3.1) (2026-11-29)
 
 
