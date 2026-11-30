@@ -41,25 +41,25 @@ If the GitHub release job fails, rerun failed jobs to finish it without publishi
 dispatch from main can start a release for main's current version; the optional `release_tag` input selects an
 existing tag for a retry. Runs use a fixed source commit, and retries of an existing tag keep that tag's commit.
 
-| Script              | What it does                                                                                                    |
-| ------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `units.mjs`         | The test units (test files and parts of the split test files) and shard packing.                                |
-| `select-tests.mjs`  | Chooses the units for a change. `node scripts/ci/select-tests.mjs --base origin/main` shows what a branch runs. |
-| `run-tests.mjs`     | Runs units (`--set node`, the default, or `native`), retries a failed unit once, reports flaky and quarantined. |
-| `quarantine.txt`    | Tests that are known to flake: they run, but their failures do not fail the job.                                |
-| `coverage-map.mjs`  | Regenerates `coverage-map.json`, which source files and functions each tsc-ts test file runs.                   |
-| `durations.json`    | Seconds per unit on a GitHub-hosted runner. `update-durations.mjs` refreshes it from test reports.              |
-| `compile-tests.mjs` | Compiles all tsc-ts sources once for the tests (`TSC_TS_TEST_BUILD`).                                           |
-| `ci-status.mjs`     | `latest-green` prints the latest main commit with a green CI run; `require-green <sha>` is the release gate.    |
+| Script              | What it does                                                                                                      |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `units.mjs`         | The test units (test files and parts of the split test files) and shard packing.                                  |
+| `select-tests.mjs`  | Chooses the units for a change. `node scripts/ci/select-tests.mjs --base origin/master` shows what a branch runs. |
+| `run-tests.mjs`     | Runs units (`--set node`, the default, or `native`), retries a failed unit once, reports flaky and quarantined.   |
+| `quarantine.txt`    | Tests that are known to flake: they run, but their failures do not fail the job.                                  |
+| `coverage-map.mjs`  | Regenerates `coverage-map.json`, which source files and functions each tsc-ts test file runs.                     |
+| `durations.json`    | Seconds per unit on a GitHub-hosted runner. `update-durations.mjs` refreshes it from test reports.                |
+| `compile-tests.mjs` | Compiles all tsc-ts sources once for the tests (`TSC_TS_TEST_BUILD`).                                             |
+| `ci-status.mjs`     | `latest-green` prints the latest master commit with a green CI run; `require-green <sha>` is the release gate.    |
 
 Running a shard locally, after `npm ci`, `npm run fetch:upstream` and
 `npx turbo run build build:oracle --filter='!@tsc-ts/web'`:
 
 ```sh
-node scripts/ci/select-tests.mjs --base origin/main --out plan.json
+node scripts/ci/select-tests.mjs --base origin/master --out plan.json
 node scripts/ci/run-tests.mjs --plan plan.json --shard 1/3
 ```
 
 Regenerate `coverage-map.json` after adding test files or moving code between source files
 (`node scripts/ci/coverage-map.mjs`, about 15 minutes on 16 cores). A stale map can leave a test out of a pull
-request's selection; the full run on main still runs it.
+request's selection; the full run on master still runs it.

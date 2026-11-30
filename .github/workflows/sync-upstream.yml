@@ -1,7 +1,7 @@
 name: sync-upstream
 
-# Merges vercel-labs/tsc-ts main into a branch and opens a pull request into main, every Monday and on demand.
-# On a merge conflict it opens an issue labelled `upstream-sync` instead. It never pushes to main and never publishes.
+# Merges vercel-labs/tsc-ts main into a branch and opens a pull request into master, every Monday and on demand.
+# On a merge conflict it opens an issue labelled `upstream-sync` instead. It never pushes to master and never publishes.
 # See "Syncing with upstream" in RELEASING-LAWS.md.
 on:
   schedule:
@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: main
+          ref: master
           fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:

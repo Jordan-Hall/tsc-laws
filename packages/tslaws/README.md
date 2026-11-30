@@ -1,10 +1,10 @@
 # tslaws
 
 [![npm](https://img.shields.io/npm/v/tslaws)](https://www.npmjs.com/package/tslaws)
-[![CI](https://github.com/Jordan-Hall/tsc-laws/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Jordan-Hall/tsc-laws/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/Jordan-Hall/tsc-laws)](https://github.com/Jordan-Hall/tsc-laws/blob/main/LICENSE)
-[![tslaws](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FJordan-Hall%2Ftsc-laws%2Fmain%2Fdocs%2Fcertificates%2Fbadge-laws.json)](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/certificates/README.md)
-[![certificates](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FJordan-Hall%2Ftsc-laws%2Fmain%2Fdocs%2Fcertificates%2Fbadge-certificates.json)](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/certificates/README.md)
+[![CI](https://github.com/Jordan-Hall/tsc-laws/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Jordan-Hall/tsc-laws/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/Jordan-Hall/tsc-laws)](https://github.com/Jordan-Hall/tsc-laws/blob/master/LICENSE)
+[![tslaws](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FJordan-Hall%2Ftsc-laws%2Fmaster%2Fdocs%2Fcertificates%2Fbadge-laws.json)](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/certificates/README.md)
+[![certificates](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FJordan-Hall%2Ftsc-laws%2Fmaster%2Fdocs%2Fcertificates%2Fbadge-certificates.json)](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/certificates/README.md)
 
 Laws for TypeScript. A person writes `law` declarations, an agent writes the code, and one command says whether the code
 satisfies every law and whether any exported code is left unchecked.
@@ -140,7 +140,7 @@ For a law Z3 proved, cvc5 writes a proof and Carcara checks it, so a proof is mo
 certified through their `invariant`s. Install `cvc5` and `carcara` on the PATH (or set `TSLAWS_CVC5` and `TSLAWS_CARCARA`);
 without them a certificate is `unavailable`, which fails the check only with `--require-certify`. Real certificates, with
 the command that checks each, are in the
-[certificate gallery](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/certificates/README.md).
+[certificate gallery](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/certificates/README.md).
 
 ### Badges
 
@@ -152,7 +152,7 @@ npx tslaws badge --certify
 the project (or reads a `check --json` report from `--report`), writes the shields.io endpoint files `badge-laws.json` and
 `badge-certificates.json` into `badges/` (default; commit them), and prints the markdown that shows them. When a law is
 certified it also writes `badges/README.md`, a page of your laws, their status and proof files, which the badges link to.
-See [Proof certificates](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/certificates.md#badges).
+See [Proof certificates](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/certificates.md#badges).
 
 ## GitHub integration
 
@@ -165,7 +165,7 @@ The merge fast path: `merge` compares the laws on the merged code with the lock 
 does not record (new laws, edited laws, and laws whose dependencies changed). When the lock already records every law,
 which is the usual merge, no law runs and nothing is written. Nothing from the pull request counts as proof; the merge
 re-proves each law it runs. See
-[Accepting laws on GitHub](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/github.md).
+[Accepting laws on GitHub](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/github.md).
 
 ## Bundler plugins
 
@@ -173,7 +173,7 @@ re-proves each law it runs. See
 Node and the browser bundler cannot read, such as `.tsrx`, `.svelte` or `.vue`. Browser laws bundle through them. Node
 laws use them too: project source that imports such a file loads it through the plugin, and a relative import from that
 file to a project `.ts` module resolves to the compiled twin in `.tslaws/out`, the same copy the law's own imports get.
-See [Bundler plugins](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/laws.md#bundler-plugins).
+See [Bundler plugins](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/laws.md#bundler-plugins).
 
 ## The prover
 
@@ -224,11 +224,11 @@ checks with its own config and lock (`--project`, `--filter`, `--changed`).
 
 ## Docs
 
-- [Laws for TypeScript](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/laws.md): the language, levels, the prover, settings
-- [Proof certificates](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/certificates.md) and the [gallery](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/certificates/README.md)
-- [Accepting laws on GitHub](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/github.md)
-- [tslaws in a monorepo](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/monorepo.md)
-- [Security laws](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/security-laws.md)
-- [Editor law syntax](https://github.com/Jordan-Hall/tsc-laws/blob/main/docs/editor-law-syntax.md)
+- [Laws for TypeScript](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/laws.md): the language, levels, the prover, settings
+- [Proof certificates](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/certificates.md) and the [gallery](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/certificates/README.md)
+- [Accepting laws on GitHub](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/github.md)
+- [tslaws in a monorepo](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/monorepo.md)
+- [Security laws](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/security-laws.md)
+- [Editor law syntax](https://github.com/Jordan-Hall/tsc-laws/blob/master/docs/editor-law-syntax.md)
 - [Build from source](https://github.com/Jordan-Hall/tsc-laws#readme): clone the repository and follow its build steps
-- [Changelog](https://github.com/Jordan-Hall/tsc-laws/blob/main/CHANGELOG-LAWS.md)
+- [Changelog](https://github.com/Jordan-Hall/tsc-laws/blob/master/CHANGELOG-LAWS.md)
