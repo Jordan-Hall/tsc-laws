@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { readManifest } from '../dist/compile.js';
 import { readConfig } from '../dist/coverage.js';
 import { acceptedFingerprints, proposalsOf, readApprovals, recordComment } from '../dist/github.js';
-import { githubCommand, joinRepo, projectState } from '../dist/githubCli.js';
+import { fitComment, githubCommand, joinRepo, projectState } from '../dist/githubCli.js';
 import type { Unit } from '../dist/githubCli.js';
 import { lockChanges, writeLock } from '../dist/lock.js';
 import { discoverFromFiles, discoverProjects } from '../dist/projects.js';
@@ -158,6 +158,56 @@ describe('report from the root', needsCompiler, () => {
     assert.match(out, /::notice file=packages\/a\/src\/f\.laws\.ts,line=\d+,title=tslaws proposal%3A dblIsTwice/);
     assert.match(out, /::notice file=packages\/b\/src\/f\.laws\.ts/);
     assert.match(out, /2 proposals in 3 projects/);
+  });
+
+  it('updates the comment GITHUB_TOKEN wrote, and removes the copies beside it', async () => {
+    const root = repo({ ...rootProjects, ...pkg('a', { bot: 'tslaws[bot]' }) });
+    const by = (id: number, login: string, body: string) => ({
+      id,
+      user: { login },
+      body,
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    });
+    const { api, calls } = fake((_m, path) =>
+      path.endsWith('/comments')
+        ? [
+            by(1, 'someone', '<!-- tslaws-proposals -->\nnot ours'),
+            by(2, 'github-actions[bot]', '<!-- tslaws-proposals -->\nold'),
+            by(3, 'github-actions[bot]', '<!-- tslaws-proposals -->\nolder copy'),
+            by(4, 'github-actions[bot]', '<!-- tslaws-proposals packages/a -->\nper project'),
+            by(5, 'github-actions[bot]', 'something else'),
+          ]
+        : undefined,
+    );
+    const { code, out } = await run(
+      'report',
+      root,
+      ['packages/a'],
+      api,
+      { pull_request: { number: 7, head: { sha: 'f'.repeat(40) } } },
+      [
+        ['pr', '7'],
+        ['comment', true],
+      ],
+    );
+    assert.equal(code, 0, out);
+    assert.deepEqual(
+      calls.filter((c) => c.method !== 'GET').map((c) => `${c.method} ${c.path}`),
+      [
+        'PATCH /repos/o/r/issues/comments/2',
+        'DELETE /repos/o/r/issues/comments/3',
+        'DELETE /repos/o/r/issues/comments/4',
+      ],
+    );
+  });
+
+  it('cuts a comment GitHub would refuse at a whole line', () => {
+    const line = `| ${'é'.repeat(60)} |\n`;
+    const body = fitComment(`head\n${line.repeat(3000)}`);
+    assert.ok(Buffer.byteLength(body) <= 65_536);
+    assert.ok(body.endsWith("|\n\nThe rest does not fit in a comment: see the run's summary.\n"));
+    assert.equal(fitComment('short\n'), 'short\n');
   });
 
   it('leaves a project that owns its flow out, and says so', async () => {
