@@ -37,9 +37,9 @@ the version tag and GitHub release automatically, uses the marked changelog entr
 eight published npm tarballs. No manual tag or workflow dispatch is needed. The release stays a draft until all
 assets are uploaded; later main pushes skip versions with a completed GitHub release.
 
-If the GitHub release job fails, rerun failed jobs to finish it without publishing to npm again. A manual workflow
-dispatch from main can start a release for main's current version; the optional `release_tag` input selects an
-existing tag for a retry. Runs use a fixed source commit, and retries of an existing tag keep that tag's commit.
+If the GitHub release job fails, rerun failed jobs to finish it without publishing to npm again. This fork
+has no manual run of the workflow. Runs use a fixed source commit, and retries of an existing tag keep that tag's
+commit.
 
 | Script              | What it does                                                                                                    |
 | ------------------- | --------------------------------------------------------------------------------------------------------------- |
