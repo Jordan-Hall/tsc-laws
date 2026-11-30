@@ -164,7 +164,7 @@ describe(
           '  assume(clicks >= 0 && clicks <= 5);',
           '  const { button, label } = createCounter(mount());',
           '  for (let i = 0; i < clicks; i++) click(button);',
-          "  return Number(label.textContent) < 3;",
+          '  return Number(label.textContent) < 3;',
           '}',
           '',
         ].join('\n'),
