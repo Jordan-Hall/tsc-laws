@@ -513,6 +513,10 @@ root already used). It has a `####` section for each project with proposals, and
 with a project's own marker, the root run removes the bot's own old comments for the projects it now covers, so a pull
 request does not show both. A project that runs its own flow keeps its own marker and comment.
 
+Each run edits that comment in place and deletes any duplicate under the same marker. This holds whether the report runs
+with the app's token or with `GITHUB_TOKEN`, which writes as `github-actions[bot]`. A report longer than GitHub allows in
+a comment is cut at a whole line, and the run's summary has all of it.
+
 ### Accepting by comment
 
 A proposal belongs to a project. Name it by its path from the repository root, or with `--project`:

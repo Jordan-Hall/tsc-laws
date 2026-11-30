@@ -237,6 +237,25 @@ async function issueComments(api: Api, name: string, pr: number): Promise<IssueC
   return all<IssueComment>(api, `/repos/${name}/issues/${pr}/comments`);
 }
 
+/** Who `GITHUB_TOKEN` writes as: a report job usually has that token, and the `bot` in `github` is the app that writes locks. */
+const actionsBot = 'github-actions[bot]';
+
+/** The sticky comments under `marker`, oldest first. They only show the report, so either bot may own one; approvals are read by `bot` alone. */
+function stickies(comments: IssueComment[], bots: string[], marker: string): IssueComment[] {
+  const authors = [...bots, actionsBot];
+  return comments.filter((c) => authors.includes(c.user.login) && c.body.startsWith(marker));
+}
+
+/** The body, cut after its last whole line when it is over the size GitHub takes; the run's summary has it all. */
+export function fitComment(body: string): string {
+  const most = 65_536;
+  if (Buffer.byteLength(body) <= most) return body;
+  const note = "\nThe rest does not fit in a comment: see the run's summary.\n";
+  const room = Buffer.from(body).subarray(0, most - Buffer.byteLength(note));
+  return `${room.subarray(0, room.lastIndexOf(10) + 1).toString('utf8')}${note}`;
+}
+
+/** Writes the one sticky comment in place, and removes any others an earlier run left under the same marker. */
 async function upsertSticky(
   api: Api,
   name: string,
@@ -246,9 +265,10 @@ async function upsertSticky(
   comments: IssueComment[],
   marker: string,
 ) {
-  const mine = comments.find((c) => bots.includes(c.user.login) && c.body.startsWith(marker));
+  const [mine, ...extra] = stickies(comments, bots, marker);
   if (mine === undefined) await api('POST', `/repos/${name}/issues/${pr}/comments`, { body });
   else if (mine.body !== body) await api('PATCH', `/repos/${name}/issues/comments/${mine.id}`, { body });
+  for (const c of extra) await api('DELETE', `/repos/${name}/issues/comments/${c.id}`).catch(() => undefined);
 }
 
 function linkFor(env: NodeJS.ProcessEnv, sha: string, project: string): (p: Proposal) => string {
@@ -776,15 +796,14 @@ async function report(ctx: GithubContext): Promise<number> {
   const bots = [...new Set(active.map((a) => a.config.bot))];
   if (api !== undefined && Number.isInteger(pr) && ctx.flags.has('comment')) {
     try {
-      await upsertSticky(api, repo(ctx.env), pr, bots, body, comments, marker);
+      await upsertSticky(api, repo(ctx.env), pr, bots, fitComment(body), comments, marker);
       // A root run's one comment replaces the per-project comments an earlier, per-project workflow left.
       if (monorepo)
         for (const { unit } of active) {
           if (unit.path === rootPath) continue;
           const old = stickyMarkerFor(unit.path);
-          for (const c of comments)
-            if (bots.includes(c.user.login) && c.body.startsWith(old))
-              await api('DELETE', `/repos/${repo(ctx.env)}/issues/comments/${c.id}`).catch(() => undefined);
+          for (const c of stickies(comments, bots, old))
+            await api('DELETE', `/repos/${repo(ctx.env)}/issues/comments/${c.id}`).catch(() => undefined);
         }
     } catch (error) {
       // A pull request from a fork gets a read-only token: the step summary and annotations still carry the report.
