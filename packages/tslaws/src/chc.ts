@@ -286,7 +286,10 @@ export async function solveHorn(system: HornSystem, engine: Engine, timeoutMs: n
     if (first !== 'sat') return unknown(`Spacer gave up (${first === '' ? 'no answer' : first.slice(0, 80)})`);
     const definitions = modelDefinitions(vals);
     const missing = system.predicates.find((p) => !definitions.has(p.name));
-    if (missing !== undefined) return unknown(`Spacer printed no invariant for ${missing.name}`);
+    if (missing !== undefined) {
+      const reply = vals === '' ? 'nothing' : vals.replace(/\s+/g, ' ').slice(0, 200);
+      return unknown(`Spacer printed no invariant for ${missing.name} (it answered ${reply})`);
+    }
     const problem = await verified(system, definitions, engine, timeoutMs);
     if (problem !== undefined) return unknown(problem);
     const notes: string[] = [];

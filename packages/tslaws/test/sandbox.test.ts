@@ -407,6 +407,17 @@ describe('laws in the sandbox', { skip: compiler === undefined ? 'set TSC_LAWS_B
     assert.equal(results.find((r) => r.name === 'fine')?.status, 'tested');
   });
 
+  /** Whether a process with this pid can still be signalled. */
+  function running(pid: number): boolean {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      assert.equal((error as NodeJS.ErrnoException).code, 'ESRCH');
+      return false;
+    }
+  }
+
   it('ends the process of a law that ignores SIGTERM and spins, when it times out', async () => {
     const cwd = project('sigterm', {
       'src/a.laws.ts': [
@@ -436,7 +447,10 @@ describe('laws in the sandbox', { skip: compiler === undefined ? 'set TSC_LAWS_B
       assert.equal(ran.status, 0, ran.stderr);
       assert.match(ran.stdout, /ran longer than/);
       // The signal could not be handled while the loop ran, so only a kill that cannot be caught has ended it.
-      assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+      // A killed process still answers signal 0 until the system has reaped it, so give a loaded machine time to.
+      const deadline = Date.now() + 10000;
+      while (Date.now() < deadline && running(pid)) await new Promise((resolve) => setTimeout(resolve, 50));
+      assert.equal(running(pid), false, `the process of the law, ${pid}, is still alive`);
     } finally {
       try {
         process.kill(pid, 'SIGKILL');
